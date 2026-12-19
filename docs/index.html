@@ -36,6 +36,11 @@ const COUNTY_BORDER_COLOR = '#000000';
 const COUNTY_BORDER_WIDTH = 1.8;        // pixels
 const HIGHLIGHT_COLOR = '#d7263d';      // outline of the countile (or county) under the mouse
 const HIGHLIGHT_WIDTH = 2.5;            // pixels
+// Colored countiles, as in Figure 2 of the article: the Set3 palette, white lines between countiles,
+// and touching countiles never share a color (each countile's palette index is its `color` property)
+const SET3 = ['#8dd3c7', '#ffffb3', '#bebada', '#fb8072', '#80b1d3', '#fdb462',
+              '#b3de69', '#fccde5', '#d9d9d9', '#bc80bd', '#ccebc5', '#ffed6f'];
+const COLORED_BORDER_COLOR = '#ffffff';
 
 // From bottom to top: the picture of a gridded product, the colored shapes
 // (which also answer to the mouse), the countile borders, the county borders and
@@ -60,7 +65,7 @@ control('topright', `
   <h1>Countiles</h1>
   <p>U.S. counties divided into tiles of about 15 &times; 15 miles that add up to the county.</p>
   <h2>Show</h2>
-  <div id="show"><label><input type="radio" name="show" value="" checked> Borders only</label></div>
+  <div id="show"><label><input type="radio" name="show" value="" checked> Borders only</label><label><input type="radio" name="show" value="colors"> Countiles in colors</label></div>
   <div id="units" hidden>
     <h2>Summarized by</h2>
     <label><input type="radio" name="unit" value="county"> County</label>
@@ -83,7 +88,7 @@ const write = (layer, value) => Number.isFinite(value) ? `${value.toFixed(layer.
 
 Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojson'].map(u => fetch(u).then(r => r.json())))
   .then(([layers, countyData, tileData]) => {
-    let shown = null, unit = 'tile';              // the layer on display and what it is summarized by
+    let shown = null, unit = 'tile', colored = false;   // the layer on display, what it is summarized by, and whether countiles are in colors
     const highlight = L.geoJSON(null, { renderer: outline, interactive: false, fill: false, color: HIGHLIGHT_COLOR, weight: HIGHLIGHT_WIDTH }).addTo(map);
     const hover = e => {
       const f = e.target.feature, p = f.properties, isTile = 'id' in p;
@@ -98,7 +103,7 @@ Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojso
     map.on('mouseout', () => highlight.clearLayers());
     const shapes = data => L.geoJSON(data, { renderer: fills, stroke: false, fillOpacity: 0, onEachFeature: (f, l) => l.on('mouseover', hover) });
     const tileFill = shapes(tileData), countyFill = shapes(countyData);
-    L.geoJSON(tileData, { renderer: tileLines, interactive: false, fill: false, color: COUNTILE_BORDER_COLOR, weight: COUNTILE_BORDER_WIDTH }).addTo(map);
+    const tileBorders = L.geoJSON(tileData, { renderer: tileLines, interactive: false, fill: false, color: COUNTILE_BORDER_COLOR, weight: COUNTILE_BORDER_WIDTH }).addTo(map);
     L.geoJSON(countyData, { renderer: countyLines, interactive: false, fill: false, color: COUNTY_BORDER_COLOR, weight: COUNTY_BORDER_WIDTH }).addTo(map);
     const pictures = Object.fromEntries(layers.map(l => [l.name, L.imageOverlay(l.image, l.bounds, { pane: 'grid', opacity: 0.9 })]));
 
@@ -107,7 +112,9 @@ Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojso
       const byCounty = Boolean(shown) && unit === 'county', top = byCounty ? countyFill : tileFill;
       (byCounty ? tileFill : countyFill).remove();
       top.addTo(map);
-      top.setStyle(f => ({ fillColor: shown ? color(shown, f.properties[shown.name]) : '#ffffff', fillOpacity: shown && unit !== 'grid' ? 0.9 : 0 }));
+      top.setStyle(f => ({ fillColor: shown ? color(shown, f.properties[shown.name]) : colored ? SET3[f.properties.color] : '#ffffff',
+                           fillOpacity: (shown && unit !== 'grid') || colored ? 0.9 : 0 }));
+      tileBorders.setStyle({ color: colored ? COLORED_BORDER_COLOR : COUNTILE_BORDER_COLOR });
       Object.values(pictures).forEach(p => p.remove());
       if (shown && unit === 'grid') pictures[shown.name].addTo(map);
       $('units').hidden = $('legend').hidden = !shown;
@@ -121,7 +128,7 @@ Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojso
     for (const l of layers) {
       $('show').insertAdjacentHTML('beforeend', `<label><input type="radio" name="show" value="${l.name}"> ${l.label}</label>`);
     }
-    document.querySelectorAll('input[name=show]').forEach(i => i.onchange = () => { shown = layers.find(l => l.name === i.value) ?? null; paint(); });
+    document.querySelectorAll('input[name=show]').forEach(i => i.onchange = () => { colored = i.value === 'colors'; shown = layers.find(l => l.name === i.value) ?? null; paint(); });
     document.querySelectorAll('input[name=unit]').forEach(i => i.onchange = () => { unit = i.value; paint(); });
     paint();
   });
