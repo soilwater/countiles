@@ -7,6 +7,7 @@ Countiles are U.S. county tiles: every county of the contiguous United States di
 - `reference/`: the county boundaries the tiles are cut from (U.S. Census Bureau cartographic boundary file, 2023, 1:500,000).
 - `countiles.ipynb`: the notebook that builds the map from the reference counties, step by step. Each rule is a short function with a plain explanation, and running the notebook reproduces version 1.0 of the map exactly.
 - `docs/`: an interactive page to look at the map.
+- `summaries/countiles_climate_soil.csv`: climate and soil values for every countile of version 1.0, joined by `id`. Each value is the mean of the 800-m pixels whose centers fall inside the countile: annual precipitation (`ppt_mm`, mm) and annual mean air temperature (`tmean_c`, °C) from the PRISM 1991–2020 normals (PRISM Climate Group, Oregon State University), and clay (`clay_pct`, %) and sand (`sand_pct`, %) content at 0–25 cm from the ISSR-800 soil grids (Walkinshaw, O'Geen, and Beaudette, California Soil Resource Lab, UC Davis).
 
 A tile can be as large as 20 × 20 miles and as small as 10 × 10 miles, and tile boundaries inside a county run north-south or east-west. Counties too small to divide are a single tile.
 

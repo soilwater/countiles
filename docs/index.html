@@ -38,9 +38,7 @@ const COUNTY_BORDER_COLOR = '#000000';
 const COUNTY_BORDER_WIDTH = 1.8;        // pixels
 const HIGHLIGHT_COLOR = '#d7263d';      // outline of the countile (or county) under the mouse
 const HIGHLIGHT_WIDTH = 2.5;            // pixels
-const HATCH_SPACING = 7;                // pixels between the hatch lines inside the outlined shape
-const HATCH_WIDTH = 1.2;                // pixels
-const START_COUNTILE = '20161-03';      // countile the map opens on (its id): Manhattan, Riley County, Kansas
+const START_COUNTILE = '20161-03';      // countile outlined when the map opens (its id): Manhattan, Riley County, Kansas
 // Colored countiles, as in Figure 2 of the article: the Set3 palette, white lines between countiles,
 // and touching countiles never share a color (each countile's palette index is its `color` property)
 const SET3 = ['#8dd3c7', '#ffffb3', '#bebada', '#fb8072', '#80b1d3', '#fdb462',
@@ -59,7 +57,7 @@ const pane = (name, z, mouse) => {
 };
 map.createPane('grid').style.zIndex = 350;
 const fills = pane('fills', 400, true), tileLines = pane('tileLines', 410, false), countyLines = pane('countyLines', 420, false),
-  outline = pane('outline', 430, false);   // pane for the outline (drawn as SVG below)
+  outline = pane('outline', 430, false);
 
 const control = (position, html) => {
   const c = L.control({ position });
@@ -95,13 +93,7 @@ const write = (layer, value) => Number.isFinite(value) ? `${value.toFixed(layer.
 Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojson'].map(u => fetch(u).then(r => r.json())))
   .then(([layers, countyData, tileData]) => {
     let shown = null, unit = 'tile', colored = false;   // the layer on display, what it is summarized by, and whether countiles are in colors
-    // the outline is drawn as SVG so that it can be filled with a hatch pattern of the same color
-    const outlineSvg = L.svg({ pane: 'outline' }).addTo(map);
-    outlineSvg._container.insertAdjacentHTML('afterbegin', `<defs><pattern id="hatch" width="${HATCH_SPACING}" height="${HATCH_SPACING}"
-      patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${HATCH_SPACING}"
-      stroke="${HIGHLIGHT_COLOR}" stroke-width="${HATCH_WIDTH}"/></pattern></defs>`);
-    const highlight = L.geoJSON(null, { renderer: outlineSvg, interactive: false, fill: true, fillColor: 'url(#hatch)', fillOpacity: 1,
-                                        color: HIGHLIGHT_COLOR, weight: HIGHLIGHT_WIDTH }).addTo(map);
+    const highlight = L.geoJSON(null, { renderer: outline, interactive: false, fill: false, color: HIGHLIGHT_COLOR, weight: HIGHLIGHT_WIDTH }).addTo(map);
     const show = f => {
       const p = f.properties, isTile = 'id' in p;
       highlight.clearLayers();
@@ -145,12 +137,9 @@ Promise.all(['data/layers.json', 'data/counties.geojson', 'data/countiles.geojso
     document.querySelectorAll('input[name=unit]').forEach(i => i.onchange = () => { unit = i.value; paint(); });
     paint();
 
-    // open on one countile: zoomed in with its neighbors around it, outlined, and described
+    // open with one countile outlined and described, on the map of the whole country
     const start = tileData.features.find(f => f.properties.id === START_COUNTILE);
-    if (start) {
-      map.fitBounds(L.geoJSON(start).getBounds().pad(2));
-      show(start);
-    }
+    if (start) show(start);
   });
 </script>
 </body>
